@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# Bundled yt-dlp binary (~36MB) — fetched separately, see README
+bin/yt-dlp
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp

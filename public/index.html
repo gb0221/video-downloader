@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Downloader</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #0f0f0f;
+      color: #e8e8e8;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 16px 80px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, #ff4444, #ff8c00);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle { color: #888; margin-bottom: 40px; font-size: 0.95rem; }
+
+    .card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%;
+      max-width: 680px;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      font-size: 0.82rem;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 14px;
+    }
+
+    .input-row { display: flex; gap: 10px; }
+
+    input[type="url"], textarea {
+      flex: 1;
+      background: #0f0f0f;
+      border: 1px solid #333;
+      border-radius: 10px;
+      color: #e8e8e8;
+      font-size: 0.95rem;
+      padding: 12px 16px;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+    textarea { resize: vertical; min-height: 100px; width: 100%; }
+    input[type="url"]:focus, textarea:focus { border-color: #ff4444; }
+    input[type="url"]::placeholder, textarea::placeholder { color: #555; }
+
+    button {
+      background: linear-gradient(135deg, #ff4444, #ff8c00);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 12px 22px;
+      transition: opacity 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+    button:hover { opacity: 0.85; }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-secondary {
+      background: #252525;
+      border: 1px solid #333;
+      color: #ccc;
+    }
+    .btn-secondary:hover { background: #2e2e2e; opacity: 1; }
+
+    /* Video info */
+    #info { display: none; margin-top: 28px; }
+
+    .video-meta { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 24px; }
+    .video-meta img { width: 140px; height: 80px; object-fit: cover; border-radius: 8px; flex-shrink: 0; background: #333; }
+    .video-meta .details h2 { font-size: 1rem; font-weight: 600; line-height: 1.4; margin-bottom: 4px; }
+    .video-meta .details span { font-size: 0.82rem; color: #888; }
+
+    /* Mode toggle */
+    .mode-toggle { display: flex; gap: 8px; margin-bottom: 20px; }
+    .mode-btn { background: #222; border: 1px solid #333; border-radius: 8px; color: #aaa; font-size: 0.88rem; font-weight: 500; padding: 8px 18px; }
+    .mode-btn.active { background: linear-gradient(135deg, #ff4444, #ff8c00); border-color: transparent; color: #fff; }
+
+    /* Format list */
+    .format-label { font-size: 0.82rem; color: #666; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .formats { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; padding-right: 4px; }
+    .formats::-webkit-scrollbar { width: 4px; }
+    .formats::-webkit-scrollbar-track { background: transparent; }
+    .formats::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+
+    .format-item {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #111; border: 1px solid #2a2a2a; border-radius: 10px;
+      cursor: pointer; gap: 12px; padding: 12px 16px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .format-item:hover { background: #1c1c1c; border-color: #444; }
+    .format-item.selected { border-color: #ff4444; background: #1f1010; }
+    .format-item .left { display: flex; align-items: center; gap: 12px; }
+    .format-badge { background: #222; border: 1px solid #333; border-radius: 6px; color: #ccc; font-size: 0.78rem; font-weight: 600; min-width: 56px; padding: 4px 8px; text-align: center; }
+    .format-item.selected .format-badge { background: #ff4444; border-color: #ff4444; color: #fff; }
+    .format-name { font-size: 0.9rem; color: #ddd; }
+    .no-formats { color: #555; font-size: 0.9rem; padding: 16px 0; text-align: center; }
+
+    #download-btn { margin-top: 20px; width: 100%; padding: 14px; font-size: 1rem; }
+
+    /* Status */
+    #status { margin-top: 16px; text-align: center; font-size: 0.9rem; }
+    #status.error { color: #ff5555; }
+    #status.loading { color: #888; }
+    #status.success { color: #44cc88; }
+
+    .spinner {
+      display: inline-block; width: 14px; height: 14px;
+      border: 2px solid #555; border-top-color: #ff4444;
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+      margin-right: 6px; vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Divider */
+    .divider { display: flex; align-items: center; gap: 12px; margin: 4px 0 0; color: #444; font-size: 0.82rem; }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: #2a2a2a; }
+
+    /* Batch options row */
+    .batch-options {
+      display: flex; gap: 10px; align-items: center; margin-top: 12px; flex-wrap: wrap;
+    }
+    .batch-options select {
+      background: #0f0f0f; border: 1px solid #333; border-radius: 10px;
+      color: #e8e8e8; font-size: 0.9rem; padding: 10px 14px; outline: none; cursor: pointer;
+    }
+    .batch-options label { display: flex; align-items: center; gap: 6px; color: #aaa; font-size: 0.9rem; cursor: pointer; }
+    .batch-options input[type="checkbox"] { width: 15px; height: 15px; cursor: pointer; accent-color: #ff4444; }
+    .batch-options button { margin-left: auto; }
+
+    /* Download jobs */
+    #jobs-section { width: 100%; max-width: 680px; }
+    #jobs-section:empty { display: none; }
+
+    .job-card {
+      background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 14px;
+      padding: 18px 22px; margin-bottom: 10px;
+    }
+    .job-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; gap: 10px; }
+    .job-filename { font-size: 0.88rem; color: #ccc; word-break: break-all; flex: 1; }
+    .job-status-badge {
+      font-size: 0.75rem; font-weight: 600; padding: 3px 9px; border-radius: 20px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .job-status-badge.downloading { background: #1a2a1a; color: #44cc88; }
+    .job-status-badge.ready      { background: #1a2a1a; color: #44ff88; }
+    .job-status-badge.error      { background: #2a1a1a; color: #ff5555; }
+
+    .progress-track {
+      height: 6px; background: #222; border-radius: 3px; overflow: hidden; margin-bottom: 8px;
+    }
+    .progress-fill {
+      height: 100%; border-radius: 3px;
+      background: linear-gradient(90deg, #ff4444, #ff8c00);
+      transition: width 0.3s ease;
+    }
+    .progress-fill.indeterminate {
+      width: 40% !important;
+      animation: indeterminate 1.4s ease infinite;
+    }
+    @keyframes indeterminate {
+      0%   { transform: translateX(-100%); }
+      100% { transform: translateX(350%); }
+    }
+
+    .job-phase { font-size: 0.8rem; color: #666; }
+    .job-error { font-size: 0.8rem; color: #ff5555; margin-top: 4px; }
+
+    /* Clipboard hint */
+    .clipboard-hint {
+      font-size: 0.78rem; color: #555; margin-top: 6px;
+      display: flex; align-items: center; gap: 5px;
+    }
+
+    /* Draggable title bar — lets the user drag the window */
+    .titlebar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 28px;
+      -webkit-app-region: drag;
+      -webkit-user-select: none;
+      z-index: 999;
+    }
+
+    /* Interactive elements must opt out of the drag region */
+    button, input, select, textarea, a {
+      -webkit-app-region: no-drag;
+    }
+  </style>
+</head>
+<body>
+  <!-- Invisible drag handle so the window can be moved (Electron -webkit-app-region) -->
+  <div class="titlebar"></div>
+  <h1>Video Downloader</h1>
+  <p class="subtitle">Paste a YouTube, Instagram, or any link to download</p>
+
+  <!-- Single download card -->
+  <div class="card">
+    <div class="input-row">
+      <input type="url" id="url-input" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off" />
+      <button id="fetch-btn">Fetch</button>
+    </div>
+    <div class="clipboard-hint" id="clipboard-hint" style="display:none">
+      📋 URL pasted from clipboard
+    </div>
+
+    <div id="status"></div>
+
+    <div id="info">
+      <div class="video-meta">
+        <img id="thumbnail" src="" alt="thumbnail" />
+        <div class="details">
+          <h2 id="title"></h2>
+          <span id="meta"></span>
+        </div>
+      </div>
+
+      <div class="mode-toggle">
+        <button class="mode-btn active" id="video-mode-btn" onclick="setMode('video')">Video</button>
+        <button class="mode-btn" id="audio-mode-btn" onclick="setMode('audio')">Audio Only (MP3)</button>
+      </div>
+
+      <div id="video-formats-section">
+        <div class="format-label">Select Quality</div>
+        <div class="formats" id="format-list"></div>
+      </div>
+
+      <button id="download-btn" disabled>Download</button>
+    </div>
+  </div>
+
+  <!-- Active downloads — shown right below the main card so no scrolling needed -->
+  <div id="jobs-section"></div>
+
+  <!-- Batch download card -->
+  <div class="divider">or batch download</div>
+  <div class="card" style="margin-top:16px">
+    <div class="section-title">Batch Download — paste one URL per line</div>
+    <textarea id="batch-urls" placeholder="https://www.youtube.com/watch?v=...&#10;https://www.instagram.com/reel/...&#10;https://www.tiktok.com/..."></textarea>
+    <div class="batch-options">
+      <select id="batch-height">
+        <option value="2160">4K (2160p)</option>
+        <option value="1440">1440p</option>
+        <option value="1080" selected>1080p</option>
+        <option value="720">720p</option>
+      </select>
+      <label><input type="checkbox" id="batch-audio"> Audio only (MP3)</label>
+      <button id="batch-btn">Download All</button>
+    </div>
+  </div>
+
+  <script>
+    let qualities = [];
+    let selectedHeight = null;
+    let mode = 'video';
+
+    const urlInput   = document.getElementById('url-input');
+    const fetchBtn   = document.getElementById('fetch-btn');
+    const statusEl   = document.getElementById('status');
+    const infoEl     = document.getElementById('info');
+    const thumbnailEl = document.getElementById('thumbnail');
+    const titleEl    = document.getElementById('title');
+    const metaEl     = document.getElementById('meta');
+    const formatList = document.getElementById('format-list');
+    const downloadBtn = document.getElementById('download-btn');
+    const videoFormatsSection = document.getElementById('video-formats-section');
+    const jobsSection = document.getElementById('jobs-section');
+
+    // ── Auto-paste from clipboard ─────────────────────────────────────────────
+    const VIDEO_URL_RE = /https?:\/\/(www\.)?(youtube\.com|youtu\.be|instagram\.com|tiktok\.com|twitter\.com|x\.com|facebook\.com|vimeo\.com|dailymotion\.com)/i;
+
+    async function tryAutoPaste() {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text && VIDEO_URL_RE.test(text) && urlInput.value.trim() === '') {
+          urlInput.value = text.trim();
+          document.getElementById('clipboard-hint').style.display = 'flex';
+        }
+      } catch {}
+    }
+
+    window.addEventListener('focus', tryAutoPaste);
+    tryAutoPaste(); // on load
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+    function setStatus(msg, type = '') {
+      statusEl.className = type;
+      statusEl.innerHTML = msg;
+    }
+
+    function fmtDuration(secs) {
+      if (!secs) return '';
+      const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60;
+      return h > 0
+        ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
+        : `${m}:${String(s).padStart(2,'0')}`;
+    }
+
+    // ── Mode toggle ───────────────────────────────────────────────────────────
+    function setMode(m) {
+      mode = m;
+      document.getElementById('video-mode-btn').classList.toggle('active', m === 'video');
+      document.getElementById('audio-mode-btn').classList.toggle('active', m === 'audio');
+      videoFormatsSection.style.display = m === 'video' ? 'block' : 'none';
+      downloadBtn.disabled = m === 'audio' ? false : selectedHeight === null;
+      if (m === 'video') renderFormats();
+    }
+
+    function renderFormats() {
+      if (qualities.length === 0) {
+        formatList.innerHTML = '<div class="no-formats">No video formats found</div>';
+        return;
+      }
+      formatList.innerHTML = '';
+      // Show 720p and above; only fall back to lower resolutions if nothing else is available
+      const filtered = qualities.filter(q => q.height >= 720);
+      const display  = filtered.length > 0 ? filtered : qualities;
+      display.forEach(q => {
+        const item = document.createElement('div');
+        item.className = 'format-item' + (q.height === selectedHeight ? ' selected' : '');
+        const label = q.height >= 2160 ? `${q.label} (4K)` : q.height >= 1440 ? `${q.label} (2K)` : q.label;
+        item.innerHTML = `
+          <div class="left">
+            <span class="format-badge">${q.label}</span>
+            <div class="format-name">${label} · MP4</div>
+          </div>`;
+        item.addEventListener('click', () => {
+          selectedHeight = q.height;
+          document.querySelectorAll('.format-item').forEach(el => el.classList.remove('selected'));
+          item.classList.add('selected');
+          downloadBtn.disabled = false;
+        });
+        formatList.appendChild(item);
+      });
+    }
+
+    // ── Fetch formats ─────────────────────────────────────────────────────────
+    fetchBtn.addEventListener('click', async () => {
+      const url = urlInput.value.trim();
+      if (!url) return setStatus('Please enter a URL.', 'error');
+
+      fetchBtn.disabled = true;
+      infoEl.style.display = 'none';
+      selectedHeight = null;
+      downloadBtn.disabled = true;
+      setStatus('<span class="spinner"></span>Fetching video info…', 'loading');
+
+      try {
+        const res  = await fetch('/api/formats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Unknown error');
+
+        qualities = data.qualities || [];
+        // Default to 1080p; only consider 720p+ unless nothing higher exists
+        const eligible = qualities.filter(q => q.height >= 720);
+        const pool     = eligible.length > 0 ? eligible : qualities;
+        const preferred = pool.find(q => q.height === 1080) || pool[0];
+        selectedHeight = preferred ? preferred.height : null;
+
+        titleEl.textContent = data.title || 'Unknown title';
+        thumbnailEl.src     = data.thumbnail || '';
+        metaEl.textContent  = [data.uploader, fmtDuration(data.duration)].filter(Boolean).join(' · ');
+
+        setStatus('');
+        setMode('video');
+        infoEl.style.display = 'block';
+      } catch (err) {
+        setStatus('Error: ' + err.message, 'error');
+      } finally {
+        fetchBtn.disabled = false;
+      }
+    });
+
+    urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') fetchBtn.click(); });
+    urlInput.addEventListener('input', () => { document.getElementById('clipboard-hint').style.display = 'none'; });
+
+    // ── Single download ───────────────────────────────────────────────────────
+    downloadBtn.addEventListener('click', () => {
+      const url = urlInput.value.trim();
+      if (!url) return;
+      downloadBtn.disabled = true;
+      startJob(url, mode === 'video' ? selectedHeight : null, mode === 'audio');
+      setTimeout(() => { downloadBtn.disabled = false; }, 1000);
+    });
+
+    // ── Batch download ────────────────────────────────────────────────────────
+    document.getElementById('batch-btn').addEventListener('click', () => {
+      const raw = document.getElementById('batch-urls').value;
+      const urls = raw.split('\n').map(u => u.trim()).filter(u => u.startsWith('http'));
+      if (urls.length === 0) return;
+      const height = parseInt(document.getElementById('batch-height').value);
+      const audio  = document.getElementById('batch-audio').checked;
+      urls.forEach(url => startJob(url, audio ? null : height, audio));
+      document.getElementById('batch-urls').value = '';
+    });
+
+    // ── Job runner ────────────────────────────────────────────────────────────
+    async function startJob(url, height, audio_only) {
+      const res  = await fetch('/api/start-download', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, height, audio_only }) });
+      const data = await res.json();
+      if (!res.ok || !data.jobId) { addJobCard(null, url, null, 'error', 'Failed to start download'); return; }
+      addJobCard(data.jobId, url);
+      listenJob(data.jobId);
+    }
+
+    function shortName(url) {
+      try { return new URL(url).hostname.replace('www.', ''); } catch { return url.slice(0, 40); }
+    }
+
+    function addJobCard(jobId, url, phase = 'Starting…', status = 'downloading', errorMsg = '') {
+      const card = document.createElement('div');
+      card.className = 'job-card';
+      card.id = jobId ? `job-${jobId}` : `job-err-${Date.now()}`;
+      card.innerHTML = `
+        <div class="job-header">
+          <div class="job-filename">${shortName(url)}</div>
+          <div class="job-status-badge ${status}">${status === 'downloading' ? 'Downloading' : status === 'ready' ? '✓ Done' : '✗ Error'}</div>
+        </div>
+        <div class="progress-track"><div class="progress-fill indeterminate" style="width:0%"></div></div>
+        <div class="job-phase">${phase || ''}</div>
+        ${errorMsg ? `<div class="job-error">${errorMsg}</div>` : ''}
+      `;
+      jobsSection.prepend(card);
+      return card;
+    }
+
+    function updateJobCard(jobId, { status, progress, phase, error, filename }) {
+      const card = document.getElementById(`job-${jobId}`);
+      if (!card) return;
+
+      const fill   = card.querySelector('.progress-fill');
+      const badge  = card.querySelector('.job-status-badge');
+      const phaseEl = card.querySelector('.job-phase');
+      const nameEl  = card.querySelector('.job-filename');
+
+      if (filename) nameEl.textContent = filename;
+      if (phaseEl && phase) phaseEl.textContent = phase;
+
+      if (fill) {
+        fill.classList.remove('indeterminate');
+        fill.style.width = (progress || 0) + '%';
+        if (status === 'downloading' && (progress === 0 || progress === undefined)) fill.classList.add('indeterminate');
+      }
+
+      if (badge) {
+        badge.className = `job-status-badge ${status}`;
+        badge.textContent = status === 'downloading' ? 'Downloading' : status === 'ready' ? '✓ Done' : '✗ Error';
+      }
+
+      if (status === 'error' && error) {
+        let errEl = card.querySelector('.job-error');
+        if (!errEl) { errEl = document.createElement('div'); errEl.className = 'job-error'; card.appendChild(errEl); }
+        errEl.textContent = error;
+      }
+    }
+
+    function listenJob(jobId) {
+      const es = new EventSource(`/api/progress/${jobId}`);
+      es.onmessage = e => {
+        const data = JSON.parse(e.data);
+        updateJobCard(jobId, data);
+
+        if (data.status === 'ready') {
+          es.close();
+          // Fetch as blob first — blob:// URLs with 'download' are reliably respected by Chromium/Electron
+          fetch(`/api/file/${jobId}`)
+            .then(r => r.blob())
+            .then(blob => {
+              const blobUrl = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = blobUrl;
+              a.download = data.filename || 'download';
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+            })
+            .catch(err => updateJobCard(jobId, { status: 'error', error: 'Save failed: ' + err.message }));
+          setTimeout(() => { const c = document.getElementById(`job-${jobId}`); if (c) c.remove(); }, 6000);
+        }
+
+        if (data.status === 'error') {
+          es.close();
+        }
+      };
+      es.onerror = () => {
+        es.close();
+        updateJobCard(jobId, { status: 'error', error: 'Connection lost' });
+      };
+    }
+  </script>
+</body>
+</html>
